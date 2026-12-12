@@ -14,6 +14,8 @@ add_filter( 'wp_editor_set_quality', 'burnish_filter_quality', 10, 2 );
 add_filter( 'big_image_size_threshold', 'burnish_filter_largest_size' );
 add_filter( 'image_editor_output_format', 'burnish_filter_output_format', 10, 3 );
 add_filter( 'wp_generate_attachment_metadata', 'burnish_filter_metadata', 20, 2 );
+add_filter( 'rest_request_before_callbacks', 'burnish_before_rest_request', 10, 3 );
+add_filter( 'rest_request_after_callbacks', 'burnish_after_rest_request' );
 
 /**
  * The quality WordPress encodes photos at.
@@ -65,10 +67,51 @@ function burnish_filter_output_format( $formats, $path = '' ) {
  * @return array
  */
 function burnish_filter_metadata( $metadata, $id ) {
-	if ( ! is_array( $metadata ) || ! burnish_settings()['enabled'] ) {
+	if ( ! is_array( $metadata ) || ! burnish_settings()['enabled'] || burnish_waiting_for_copies() ) {
 		return $metadata;
 	}
 	return burnish_process( (int) $id, $metadata, 'upload' );
+}
+
+/**
+ * Whether the image being uploaded is one whose copies the browser makes. They come after it, one by one, and then a
+ * "finalize" request runs wp_generate_attachment_metadata again: that is when there is something to do.
+ *
+ * @param bool|null $set What it is from now on; null only asks.
+ * @return bool
+ */
+function burnish_waiting_for_copies( $set = null ) {
+	static $waiting = false;
+	if ( null !== $set ) {
+		$waiting = $set;
+	}
+	return $waiting;
+}
+
+/**
+ * A REST request is about to be answered: is it such an upload?
+ *
+ * @param mixed           $response What the request is answered with so far.
+ * @param array           $handler  The route's handler.
+ * @param WP_REST_Request $request  The request.
+ * @return mixed The response, as it came.
+ */
+function burnish_before_rest_request( $response, $handler, $request ) {
+	burnish_waiting_for_copies(
+		'POST' === $request->get_method() && '/wp/v2/media' === untrailingslashit( $request->get_route() ) && false === $request['generate_sub_sizes']
+	);
+	return $response;
+}
+
+/**
+ * A REST request has been answered.
+ *
+ * @param mixed $response The response.
+ * @return mixed The response, as it came.
+ */
+function burnish_after_rest_request( $response ) {
+	burnish_waiting_for_copies( false );
+	return $response;
 }
 
 /**

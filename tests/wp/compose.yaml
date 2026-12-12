@@ -1,0 +1,55 @@
+# A throwaway WordPress, for the tests and for trying Burnish by hand. Start it with tests/wp/up.sh, which also installs
+# WordPress: http://localhost:8190, admin / password.
+#
+#   Remove:  docker compose -f tests/wp/compose.yaml down -v      (-v also deletes its two volumes)
+#
+# Published on 127.0.0.1 only, port 8190. The repository is mounted read-only as the plugin, so WordPress runs the
+# working copy and cannot change it. To try another WordPress, remove everything, then start with BURNISH_WP_TAG set to
+# an image tag, for example 7.1-php8.3-apache.
+
+name: burnish-dev
+
+services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: burnish-dev-throwaway
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  wordpress:
+    build:
+      context: .
+      args:
+        BURNISH_WP_TAG: ${BURNISH_WP_TAG:-7.2-php8.3-apache}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8190:80"
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: burnish-dev-throwaway
+      WORDPRESS_DEBUG: "1"
+    volumes:
+      - wordpress:/var/www/html
+      - ../..:/var/www/html/wp-content/plugins/burnish:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://localhost/"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+volumes:
+  db:
+  wordpress:

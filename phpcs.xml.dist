@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<!-- composer lint (phpcs) and composer lint:fix (phpcbf) read this. Development only: .gitattributes keeps it out of
+     the release zip. -->
+<ruleset name="Burnish">
+	<description>WordPress coding standards for Burnish's PHP.</description>
+
+	<file>burnish.php</file>
+	<file>includes/</file>
+
+	<exclude-pattern>/tests/*</exclude-pattern>
+	<exclude-pattern>/vendor/*</exclude-pattern>
+	<exclude-pattern>/node_modules/*</exclude-pattern>
+
+	<arg name="extensions" value="php"/>
+	<arg name="colors"/>
+	<arg value="sp"/>
+	<arg name="parallel" value="8"/>
+
+	<rule ref="WordPress-Extra"/>
+	<rule ref="WordPress-Docs"/>
+
+	<!-- The PHP the plugin supports: Requires PHP: 8.1 and later. -->
+	<config name="testVersion" value="8.1-"/>
+	<rule ref="PHPCompatibilityWP"/>
+
+	<!-- Requires at least: 7.1. -->
+	<config name="minimum_wp_version" value="7.1"/>
+
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="burnish"/>
+				<element value="BURNISH"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="burnish"/>
+			</property>
+		</properties>
+	</rule>
+</ruleset>

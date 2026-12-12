@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Run through tests/wp/phpunit.sh, in the throwaway WordPress's container: it has Imagick and pngquant, and picks the
+     suite's bootstrap. The repository is mounted read-only there, so no result cache is kept. -->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         backupGlobals="false"
+         cacheResult="false"
+         colors="true"
+         convertDeprecationsToExceptions="true"
+         convertErrorsToExceptions="true"
+         convertNoticesToExceptions="true"
+         convertWarningsToExceptions="true"
+         failOnWarning="true"
+         failOnRisky="true">
+  <testsuites>
+    <testsuite name="unit">
+      <directory suffix="Test.php">tests/php/unit</directory>
+    </testsuite>
+    <testsuite name="wp">
+      <directory suffix="Test.php">tests/php/wp</directory>
+    </testsuite>
+  </testsuites>
+</phpunit>

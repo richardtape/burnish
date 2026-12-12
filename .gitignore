@@ -1,0 +1,8 @@
+/vendor/
+/node_modules/
+/.phpunit.result.cache
+.DS_Store
+/.superpowers/
+/test-results/
+/playwright-report/
+/.auth/

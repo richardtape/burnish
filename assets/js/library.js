@@ -17,11 +17,12 @@
   /** Bytes as WordPress writes them: 965 KB, 4.2 MB. */
   function size( bytes ) {
     const mb = 1024 * 1024;
-    return bytes >= mb
+    if ( bytes >= mb ) {
       /* translators: %s: a number of megabytes. */
-      ? sprintf( __( '%s MB', 'burnish' ), ( bytes / mb ).toFixed( 1 ) )
-      /* translators: %d: a number of kilobytes. */
-      : sprintf( __( '%d KB', 'burnish' ), Math.round( bytes / 1024 ) );
+      return sprintf( __( '%s MB', 'burnish' ), ( bytes / mb ).toFixed( 1 ) );
+    }
+    /* translators: %d: a number of kilobytes. */
+    return sprintf( __( '%d KB', 'burnish' ), Math.round( bytes / 1024 ) );
   }
 
   function images( count ) {
@@ -64,11 +65,12 @@
     stop.hidden = true;
     bar.hidden = true;
 
-    let text = stopped && done + failed < ids.length
+    /* translators: 1: such as "3 images". 2: a file size, such as 965 KB. */
+    let text = sprintf( __( 'Done: %1$s, %2$s saved.', 'burnish' ), images( done ), size( saved ) );
+    if ( stopped && done + failed < ids.length ) {
       /* translators: 1: such as "3 images". 2: a file size, such as 965 KB. */
-      ? sprintf( __( 'Stopped after %1$s, %2$s saved.', 'burnish' ), images( done ), size( saved ) )
-      /* translators: 1: such as "3 images". 2: a file size, such as 965 KB. */
-      : sprintf( __( 'Done: %1$s, %2$s saved.', 'burnish' ), images( done ), size( saved ) );
+      text = sprintf( __( 'Stopped after %1$s, %2$s saved.', 'burnish' ), images( done ), size( saved ) );
+    }
     if ( failed ) {
       /* translators: %d: a number of images. */
       text += ' ' + sprintf( _n( '%d could not be done.', '%d could not be done.', failed, 'burnish' ), failed );

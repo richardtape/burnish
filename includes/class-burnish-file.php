@@ -234,7 +234,8 @@ final class Burnish_File {
 	private static function png_header_chunks( string $bytes ): array {
 		$names = array();
 		$at    = strlen( self::PNG_SIGNATURE );
-		while ( $at + 12 <= strlen( $bytes ) ) {
+		$end   = strlen( $bytes );
+		while ( $at + 12 <= $end ) {
 			$name = substr( $bytes, $at + 4, 4 );
 			if ( 'IDAT' === $name ) {
 				break;
@@ -254,10 +255,11 @@ final class Burnish_File {
 	private static function stripped_png( string $bytes ): ?string {
 		$out = self::PNG_SIGNATURE;
 		$at  = strlen( self::PNG_SIGNATURE );
-		while ( $at + 12 <= strlen( $bytes ) ) {
+		$end = strlen( $bytes );
+		while ( $at + 12 <= $end ) {
 			$length = 12 + unpack( 'N', $bytes, $at )[1];
 			$name   = substr( $bytes, $at + 4, 4 );
-			if ( $at + $length > strlen( $bytes ) ) {
+			if ( $at + $length > $end ) {
 				return null;
 			}
 			if ( ! in_array( $name, array( 'eXIf', 'tEXt', 'zTXt', 'iTXt' ), true ) ) {

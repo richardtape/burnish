@@ -142,7 +142,7 @@ final class Burnish_Optimizer {
 		if ( Burnish_File::is_animated( $path ) ) {
 			$reason = 'animated';
 		} elseif ( 'png' === $type ) {
-			$limit                              = Burnish_File::has_palette( $path ) ? self::WORTH_IT : 1;
+			$limit                             = Burnish_File::has_palette( $path ) ? self::WORTH_IT : 1;
 			list( $encoded, $status, $reason ) = $this->encode_png( $path, $png_quality );
 		} elseif ( 'jpeg' === $type && ( $encode_jpeg || $turned ) ) {
 			$limit   = self::WORTH_IT;
@@ -175,7 +175,7 @@ final class Burnish_Optimizer {
 	 * A PNG as pngquant makes it.
 	 *
 	 * @param string $path    The file.
-	 * @param int    $quality The most to aim for, 1 to 100. Twenty less is the least to accept.
+	 * @param int    $quality The most to aim for, 1 to 100. Thirty less is the least to accept.
 	 * @return array The new file's path or null; the status and the reason if it goes no further.
 	 */
 	private function encode_png( string $path, int $quality ): array {
@@ -194,7 +194,7 @@ final class Burnish_Optimizer {
 		list( $code ) = $this->run(
 			array(
 				$this->pngquant,
-				'--quality=' . max( 0, $quality - 20 ) . '-' . $quality,
+				'--quality=' . max( 0, $quality - 30 ) . '-' . $quality,
 				'--speed',
 				'3',
 				'--strip',

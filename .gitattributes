@@ -1,0 +1,16 @@
+# What the archive (git archive, for installing) leaves out. tests/archive.test.sh checks it.
+/.github export-ignore
+/tests export-ignore
+/docs export-ignore
+/composer.json export-ignore
+/composer.lock export-ignore
+/phpunit.xml.dist export-ignore
+/package.json export-ignore
+/package-lock.json export-ignore
+/phpcs.xml.dist export-ignore
+/eslint.config.js export-ignore
+/playwright.config.js export-ignore
+/CLAUDE.md export-ignore
+/.gitignore export-ignore
+/.gitattributes export-ignore
+*.icc binary

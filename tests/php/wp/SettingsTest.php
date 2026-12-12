@@ -14,7 +14,7 @@ final class SettingsTest extends TestCase {
 			array(
 				'enabled'       => true,
 				'photo_quality' => 80,
-				'png_quality'   => 85,
+				'png_quality'   => 95,
 				'max_size'      => 2560,
 				'webp'          => false,
 				'keep_original' => false,
@@ -49,7 +49,7 @@ final class SettingsTest extends TestCase {
 	public function test_sanitize_survives_rubbish(): void {
 		$this->assertSame( burnish_default_settings(), burnish_sanitize_settings( 'nonsense' ) );
 		$this->assertSame( 80, burnish_sanitize_settings( array( 'photo_quality' => 'abc' ) )['photo_quality'] );
-		$this->assertSame( 85, burnish_sanitize_settings( array( 'png_quality' => array( 1 ) ) )['png_quality'] );
+		$this->assertSame( 95, burnish_sanitize_settings( array( 'png_quality' => array( 1 ) ) )['png_quality'] );
 	}
 
 	public function test_pngquant_is_found(): void {

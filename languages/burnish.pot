@@ -1,0 +1,195 @@
+# Copyright (C) 2026 Burnish contributors
+# This file is distributed under the GPL-2.0-or-later.
+msgid ""
+msgstr ""
+"Project-Id-Version: Burnish 0.1.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/burnish\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-12T04:00:37+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.11.0\n"
+"X-Domain: burnish\n"
+
+#. Plugin Name of the plugin
+#: burnish.php
+msgid "Burnish"
+msgstr ""
+
+#. Description of the plugin
+#: burnish.php
+msgid "Makes images smaller as you upload them, on your own server: the original and every size WordPress makes of it."
+msgstr ""
+
+#. Author of the plugin
+#: burnish.php
+msgid "Burnish contributors"
+msgstr ""
+
+#: includes/library.php:29
+msgid "File missing"
+msgstr ""
+
+#: includes/library.php:33
+msgid "Already small"
+msgstr ""
+
+#. translators: 1: a file size, such as 4.2 MB. 2: a smaller file size. 3: a number.
+#: includes/library.php:39
+msgid "%1$s to %2$s (%3$d%% smaller)"
+msgstr ""
+
+#: includes/library.php:137
+msgid "There is no such JPEG or PNG image."
+msgstr ""
+
+#: includes/library.php:149
+msgid "Images already in the library"
+msgstr ""
+
+#: includes/library.php:159
+msgid "Every image is optimized."
+msgstr ""
+
+#. translators: %d: a number of images.
+#: includes/library.php:165
+msgid "Optimize %d image"
+msgid_plural "Optimize %d images"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/library.php:166
+msgid "Stop"
+msgstr ""
+
+#: includes/library.php:170
+msgid "Files are replaced where they are. Back up your uploads first if you want to undo this."
+msgstr ""
+
+#: includes/library.php:198
+#: includes/library.php:225
+msgid "Optimized"
+msgstr ""
+
+#: includes/settings.php:112
+msgid "Image optimization"
+msgstr ""
+
+#: includes/settings.php:123
+msgid "Optimize images"
+msgstr ""
+
+#: includes/settings.php:123
+msgid "When they are uploaded"
+msgstr ""
+
+#: includes/settings.php:124
+msgid "Photo quality"
+msgstr ""
+
+#: includes/settings.php:124
+msgid "JPEG and WebP, from 1 to 100. Lower makes smaller files."
+msgstr ""
+
+#: includes/settings.php:125
+msgid "PNG quality"
+msgstr ""
+
+#: includes/settings.php:125
+msgid "From 1 to 100. Lower makes smaller files, with some speckling in flat colours."
+msgstr ""
+
+#: includes/settings.php:126
+msgid "Largest size"
+msgstr ""
+
+#: includes/settings.php:126
+msgid "pixels, on the longest side"
+msgstr ""
+
+#: includes/settings.php:126
+msgid "Larger images are scaled down. 0 means no limit."
+msgstr ""
+
+#: includes/settings.php:127
+msgid "Convert to WebP"
+msgstr ""
+
+#: includes/settings.php:127
+msgid "New JPEG and PNG uploads"
+msgstr ""
+
+#: includes/settings.php:127
+msgid "This server cannot make WebP images."
+msgstr ""
+
+#: includes/settings.php:128
+msgid "Keep the original"
+msgstr ""
+
+#: includes/settings.php:128
+msgid "Beside the optimized image"
+msgstr ""
+
+#: includes/settings.php:128
+msgid "The original of an animated image is always kept."
+msgstr ""
+
+#: includes/settings.php:153
+msgid "Images are made smaller here, on this server. Nothing is sent anywhere."
+msgstr ""
+
+#: includes/settings.php:156
+msgid "PNG tool: pngquant was not found, so PNG images are left as they are."
+msgstr ""
+
+#. translators: %s: a version number.
+#: includes/settings.php:159
+msgid "PNG tool: pngquant %s found."
+msgstr ""
+
+#: includes/settings.php:212
+msgid "Settings"
+msgstr ""
+
+#. translators: %s: a number of megabytes.
+#: assets/js/library.js:22
+msgid "%s MB"
+msgstr ""
+
+#. translators: %d: a number of kilobytes.
+#: assets/js/library.js:25
+msgid "%d KB"
+msgstr ""
+
+#. translators: %d: a number of images.
+#: assets/js/library.js:30
+msgid "%d image"
+msgid_plural "%d images"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: how many images are done. 2: how many there are.
+#: assets/js/library.js:63
+msgid "%1$d of %2$d images"
+msgstr ""
+
+#. translators: 1: such as "3 images". 2: a file size, such as 965 KB.
+#: assets/js/library.js:69
+msgid "Done: %1$s, %2$s saved."
+msgstr ""
+
+#. translators: 1: such as "3 images". 2: a file size, such as 965 KB.
+#: assets/js/library.js:72
+msgid "Stopped after %1$s, %2$s saved."
+msgstr ""
+
+#. translators: %d: a number of images.
+#: assets/js/library.js:76
+msgid "%d could not be done."
+msgid_plural "%d could not be done."
+msgstr[0] ""
+msgstr[1] ""

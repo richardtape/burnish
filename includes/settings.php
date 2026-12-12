@@ -19,7 +19,7 @@ function burnish_default_settings() {
 	return array(
 		'enabled'       => true,
 		'photo_quality' => 80,
-		'png_quality'   => 85,
+		'png_quality'   => 95,
 		'max_size'      => 2560,
 		'webp'          => false,
 		'keep_original' => false,
@@ -122,7 +122,7 @@ function burnish_register_settings() {
 	$fields = array(
 		'enabled'       => array( __( 'Optimize images', 'burnish' ), 'burnish_field_checkbox', __( 'When they are uploaded', 'burnish' ), '' ),
 		'photo_quality' => array( __( 'Photo quality', 'burnish' ), 'burnish_field_number', '', __( 'JPEG and WebP, from 1 to 100. Lower makes smaller files.', 'burnish' ) ),
-		'png_quality'   => array( __( 'PNG quality', 'burnish' ), 'burnish_field_number', '', __( 'From 1 to 100. Raise it if flat colours look speckled.', 'burnish' ) ),
+		'png_quality'   => array( __( 'PNG quality', 'burnish' ), 'burnish_field_number', '', __( 'From 1 to 100. Lower makes smaller files, with some speckling in flat colours.', 'burnish' ) ),
 		'max_size'      => array( __( 'Largest size', 'burnish' ), 'burnish_field_number', __( 'pixels, on the longest side', 'burnish' ), __( 'Larger images are scaled down. 0 means no limit.', 'burnish' ) ),
 		'webp'          => array( __( 'Convert to WebP', 'burnish' ), 'burnish_field_checkbox', __( 'New JPEG and PNG uploads', 'burnish' ), burnish_can_make_webp() ? '' : __( 'This server cannot make WebP images.', 'burnish' ) ),
 		'keep_original' => array( __( 'Keep the original', 'burnish' ), 'burnish_field_checkbox', __( 'Beside the optimized image', 'burnish' ), __( 'The original of an animated image is always kept.', 'burnish' ) ),

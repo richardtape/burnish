@@ -42,4 +42,14 @@
 			</property>
 		</properties>
 	</rule>
+
+	<!-- These two classes use no WordPress functions, so that they are tested without it, and work on local files
+	     only: the WordPress wrappers these sniffs ask for are for the rest of the plugin. pngquant is a program, so
+	     proc_open() is the point, with no shell. -->
+	<rule ref="WordPress.WP.AlternativeFunctions">
+		<exclude-pattern>includes/class-burnish-*.php</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open">
+		<exclude-pattern>includes/class-burnish-optimizer.php</exclude-pattern>
+	</rule>
 </ruleset>

@@ -82,7 +82,7 @@ image already under the largest size. Burnish converts that one itself at `final
 Image optimization
   Optimize images           [x] when they are uploaded
   Photo quality             [ 80 ]   JPEG and WebP, 1 to 100
-  PNG quality               [ 85 ]   1 to 100
+  PNG quality               [ 95 ]   1 to 100
   Largest size              [ 2560 ] pixels, on the longest side. Larger images are scaled down.
   Convert to WebP           [ ] new JPEG and PNG uploads
   Keep the original         [ ] beside the optimized image
@@ -95,7 +95,8 @@ Image optimization
 - Plain WordPress settings fields, saved by the page's own Save Changes; `manage_options`. One option,
   `burnish_settings`.
 - "Largest size" is WordPress's own limit, which is on the longest side, not only the width. 0 means no limit. **(call)**
-- pngquant's minimum quality is the PNG quality less 20. **(call)**
+- pngquant's minimum quality is the PNG quality less 30. **(call)** The default was 85 until the build showed speckling
+  in a flat blue spot at 85 and none at 95, for 168 KB against 154.
 - Keep the original is off because `blog/` commits every upload to git. An animated image's original is always kept,
   since WordPress's scaled copy of it does not move. **(plan)**
 

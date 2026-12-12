@@ -28,7 +28,7 @@ final class OptimizerTest extends TestCase {
 
 	private function assert_unchanged( string $path, ?Burnish_Optimizer $optimizer = null, string $status = 'kept' ): void {
 		$before = file_get_contents( $path );
-		$got    = ( $optimizer ?? $this->optimizer() )->optimize( $path, 80, 85, false );
+		$got    = ( $optimizer ?? $this->optimizer() )->optimize( $path, 80, 95, false );
 		$this->assertSame( $status, $got['status'], $got['reason'] );
 		$this->assertTrue( file_get_contents( $path ) === $before, basename( $path ) . ' is unchanged.' );
 		$this->assertSame( strlen( $before ), $got['before'] );
@@ -37,7 +37,7 @@ final class OptimizerTest extends TestCase {
 
 	public function test_a_truecolour_png_shrinks_by_half_or_more(): void {
 		$path = Fixtures::drawing_png( $this->dir );
-		$got  = $this->optimizer()->optimize( $path, 80, 85, false );
+		$got  = $this->optimizer()->optimize( $path, 80, 95, false );
 		clearstatcache();
 		$this->assertSame( 'optimized', $got['status'], $got['reason'] );
 		$this->assertSame( filesize( $path ), $got['after'] );
@@ -48,7 +48,7 @@ final class OptimizerTest extends TestCase {
 	public function test_the_file_keeps_its_permissions(): void {
 		$path = Fixtures::drawing_png( $this->dir, 300, 200 );
 		chmod( $path, 0664 );
-		$this->optimizer()->optimize( $path, 80, 85, false );
+		$this->optimizer()->optimize( $path, 80, 95, false );
 		clearstatcache();
 		$this->assertSame( 0664, fileperms( $path ) & 0777 );
 	}
@@ -56,7 +56,7 @@ final class OptimizerTest extends TestCase {
 	public function test_display_p3_colours_are_converted_not_dropped(): void {
 		// rgb(200,60,40) in Display P3 is rgb(217,42,23) in sRGB.
 		$path = Fixtures::p3_png( $this->dir, 'rgb(200,60,40)' );
-		$got  = $this->optimizer()->optimize( $path, 80, 85, false );
+		$got  = $this->optimizer()->optimize( $path, 80, 95, false );
 		$this->assertSame( 'optimized', $got['status'], $got['reason'] );
 		$this->assertFalse( Burnish_File::has_profile( $path ) );
 		$color = ( new Imagick( $path ) )->getImagePixelColor( 5, 5 )->getColor();
@@ -73,7 +73,7 @@ final class OptimizerTest extends TestCase {
 
 	public function test_soft_transparency_survives(): void {
 		$path = Fixtures::soft_png( $this->dir );
-		$got  = $this->optimizer()->optimize( $path, 80, 85, false );
+		$got  = $this->optimizer()->optimize( $path, 80, 95, false );
 		$this->assertSame( 'optimized', $got['status'], $got['reason'] );
 		$image = new Imagick( $path );
 		foreach ( array( 50 => 0.0, 150 => 0.5, 250 => 1.0 ) as $x => $alpha ) {
@@ -92,7 +92,7 @@ final class OptimizerTest extends TestCase {
 	public function test_a_palette_png_that_would_save_little_is_unchanged(): void {
 		// pngquant's own output, at the quality it would be given again.
 		$path = Fixtures::palette_png( $this->dir );
-		$this->optimizer()->optimize( $path, 80, 85, false );
+		$this->optimizer()->optimize( $path, 80, 95, false );
 		$this->assertTrue( Burnish_File::has_palette( $path ) );
 		$this->assert_unchanged( $path );
 	}
@@ -102,10 +102,10 @@ final class OptimizerTest extends TestCase {
 		$copy = "$this->dir/copy.jpg";
 		copy( $path, $copy );
 
-		$this->optimizer()->optimize( $path, 80, 85, false );
+		$this->optimizer()->optimize( $path, 80, 95, false );
 		$this->assertSame( 0.0, Fixtures::pixels_changed( $copy, $path ) );
 
-		$got = $this->optimizer()->optimize( $path, 80, 85, true );
+		$got = $this->optimizer()->optimize( $path, 80, 95, true );
 		$this->assertSame( 'optimized', $got['status'], $got['reason'] );
 		$this->assertLessThan( $got['before'] * 0.9, $got['after'] );
 		$image = new Imagick( $path );
@@ -117,7 +117,7 @@ final class OptimizerTest extends TestCase {
 		$path = Fixtures::photo_jpeg( $this->dir, 900, 600, 1, true, 80 );
 		$copy = "$this->dir/copy.jpg";
 		copy( $path, $copy );
-		$got = $this->optimizer()->optimize( $path, 80, 85, true );
+		$got = $this->optimizer()->optimize( $path, 80, 95, true );
 		$this->assertSame( 'optimized', $got['status'], $got['reason'] );
 		$this->assertSame( 0.0, Fixtures::pixels_changed( $copy, $path ) );
 		$this->assertFalse( Fixtures::has_location( $path ) );
@@ -125,7 +125,7 @@ final class OptimizerTest extends TestCase {
 
 	public function test_a_sideways_jpeg_is_turned_upright(): void {
 		$path = Fixtures::photo_jpeg( $this->dir, 60, 40, 6 );
-		$got  = $this->optimizer()->optimize( $path, 80, 85, false );
+		$got  = $this->optimizer()->optimize( $path, 80, 95, false );
 		$this->assertSame( 'optimized', $got['status'], $got['reason'] );
 		$this->assertSame( array( 40, 60 ), array_slice( getimagesize( $path ), 0, 2 ) );
 		$this->assertSame( 1, Burnish_File::orientation( $path ) );
@@ -140,26 +140,26 @@ final class OptimizerTest extends TestCase {
 		$bytes = file_get_contents( $path );
 		file_put_contents( $path, substr( $bytes, 0, 33 ) . $chunk . substr( $bytes, 33 ) );
 		$this->assertTrue( Fixtures::has_location( $path ) );
-		$this->optimizer()->optimize( $path, 80, 85, false );
+		$this->optimizer()->optimize( $path, 80, 95, false );
 		$this->assertSame( $bytes, file_get_contents( $path ) );
 	}
 
 	public function test_broken_and_misnamed_files(): void {
 		$whole = file_get_contents( Fixtures::drawing_png( $this->dir ) );
 		file_put_contents( "$this->dir/broken.png", substr( $whole, 0, intdiv( strlen( $whole ), 2 ) ) );
-		$got = $this->optimizer()->optimize( "$this->dir/broken.png", 80, 85, false );
+		$got = $this->optimizer()->optimize( "$this->dir/broken.png", 80, 95, false );
 		$this->assertNotSame( 'optimized', $got['status'] );
 		$this->assertSame( intdiv( strlen( $whole ), 2 ), strlen( file_get_contents( "$this->dir/broken.png" ) ) );
 
 		file_put_contents( "$this->dir/text.png", 'not an image' );
 		$this->assert_unchanged( "$this->dir/text.png" );
 
-		$got = $this->optimizer()->optimize( "$this->dir/not-there.png", 80, 85, false );
+		$got = $this->optimizer()->optimize( "$this->dir/not-there.png", 80, 95, false );
 		$this->assertSame( array( 'failed', 0, 0 ), array( $got['status'], $got['before'], $got['after'] ) );
 
 		// A JPEG called .png: were it given to this pngquant, the second's limit would be reached and it would fail.
 		$path = Fixtures::photo_jpeg( $this->dir, 300, 200, 1, true, 96, 'really-a-jpeg.png' );
-		$got  = $this->optimizer( $this->slow(), 1 )->optimize( $path, 80, 85, true );
+		$got  = $this->optimizer( $this->slow(), 1 )->optimize( $path, 80, 95, true );
 		$this->assertSame( 'optimized', $got['status'], $got['reason'] );
 		$this->assertSame( 'jpeg', Burnish_File::type( $path ) );
 	}
@@ -181,7 +181,7 @@ final class OptimizerTest extends TestCase {
 
 	public function test_a_name_with_spaces_and_shell_characters(): void {
 		$path = Fixtures::drawing_png( $this->dir, 300, 200, '-a $(touch x) \'b\'.png' );
-		$this->assertSame( 'optimized', $this->optimizer()->optimize( $path, 80, 85, false )['status'] );
+		$this->assertSame( 'optimized', $this->optimizer()->optimize( $path, 80, 95, false )['status'] );
 		$this->assertFileDoesNotExist( "$this->dir/x" );
 	}
 

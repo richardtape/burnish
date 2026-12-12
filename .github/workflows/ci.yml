@@ -1,0 +1,79 @@
+name: CI
+
+# Every action is pinned to a full commit SHA, with the tag it was resolved from as a comment: a tag can be moved to
+# other code, a commit cannot.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.1'
+          tools: composer
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+          package-manager-cache: false
+      - name: PHP 8.1 reads every plugin file
+        run: for f in burnish.php includes/*.php; do php -l "$f" || exit 1; done
+      - name: PHP coding standards
+        run: composer install --no-interaction --no-progress --prefer-dist && composer lint
+      - name: JavaScript lint
+        run: npm ci --ignore-scripts && npm run lint
+      - name: The archive
+        run: composer test:archive
+
+  # The three suites, in the throwaway WordPress of tests/wp.
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        wordpress: ['7.1-php8.3-apache', '7.2-php8.3-apache']
+    env:
+      BURNISH_WP_TAG: ${{ matrix.wordpress }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          tools: composer
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+          package-manager-cache: false
+      - name: Install the development packages
+        run: composer install --no-interaction --no-progress --prefer-dist && npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Start WordPress
+        run: tests/wp/up.sh
+      - name: Without WordPress
+        run: composer test:unit
+      - name: Against WordPress
+        run: composer test:wp
+      - name: In a browser
+        run: npm run test:e2e
+      - name: Keep the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-${{ matrix.wordpress }}
+          path: playwright-report/
+          retention-days: 7

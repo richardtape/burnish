@@ -16,6 +16,8 @@
   "scripts": {
     "lint": "phpcs",
     "lint:fix": "phpcbf",
+    "make-pot": "docker compose -f tests/wp/compose.yaml exec -T -u www-data wordpress sh -c 'wp i18n make-pot wp-content/plugins/burnish /tmp/burnish.pot --slug=burnish --domain=burnish --exclude=tests,vendor,node_modules,docs >&2 && cat /tmp/burnish.pot' > languages/burnish.pot",
+    "test:archive": "tests/archive.test.sh",
     "test:unit": "tests/wp/phpunit.sh unit",
     "test:wp": "tests/wp/phpunit.sh wp"
   },

@@ -145,7 +145,8 @@ function burnish_record( $id ) {
  *
  * @param int    $id       The attachment.
  * @param array  $metadata Its metadata.
- * @param string $mode     'upload'.
+ * @param string $mode     'upload' for a new image. 'library' for one that was there before: posts have its addresses,
+ *                         so no file is renamed or removed.
  * @return array The metadata, true of the files as they are now. It is for the caller to store.
  */
 function burnish_process( $id, $metadata, $mode ) {
@@ -158,9 +159,12 @@ function burnish_process( $id, $metadata, $mode ) {
 	$folder   = dirname( $main ) . '/';
 	$record   = burnish_record( $id );
 	$done     = $record['files'] ?? array();
-	$before   = $record['before'] ?? wp_filesize( $folder . ( $metadata['source_image'] ?? $metadata['original_image'] ?? basename( $main ) ) );
+	$library  = 'library' === $mode;
+	$uploaded = $library ? basename( $main ) : $metadata['source_image'] ?? $metadata['original_image'] ?? basename( $main );
+	$before   = $record['before'] ?? wp_filesize( $folder . $uploaded );
 
-	// WordPress encoded everything but an image it left as it was uploaded, at the quality it was told.
+	// WordPress encoded everything but an image it left as it was uploaded, at the quality it was told. What was in the
+	// library before was encoded at another.
 	$encode_main = empty( $metadata['original_image'] );
 	$optimizer   = burnish_optimizer();
 	$files       = array();
@@ -169,12 +173,12 @@ function burnish_process( $id, $metadata, $mode ) {
 			continue;
 		}
 		if ( sha1_file( $folder . $name ) !== ( $done[ $name ] ?? '' ) ) {
-			$optimizer->optimize( $folder . $name, $settings['photo_quality'], $settings['png_quality'], $encode_main && basename( $main ) === $name );
+			$optimizer->optimize( $folder . $name, $settings['photo_quality'], $settings['png_quality'], $library || ( $encode_main && basename( $main ) === $name ) );
 		}
 		$files[ $name ] = sha1_file( $folder . $name );
 	}
 
-	if ( 'upload' === $mode && ! $settings['keep_original'] ) {
+	if ( ! $library && ! $settings['keep_original'] ) {
 		$metadata = burnish_remove_originals( $id, $metadata );
 		$new_main = get_attached_file( $id );
 		if ( $new_main !== $main ) {

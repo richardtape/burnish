@@ -26,3 +26,4 @@ require_once BURNISH_DIR . 'includes/class-burnish-file.php';
 require_once BURNISH_DIR . 'includes/class-burnish-optimizer.php';
 require_once BURNISH_DIR . 'includes/settings.php';
 require_once BURNISH_DIR . 'includes/upload.php';
+require_once BURNISH_DIR . 'includes/library.php';

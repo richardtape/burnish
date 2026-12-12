@@ -5,6 +5,7 @@
  *   reset SETTINGS-JSON   delete every attachment and post, and store these settings over the defaults
  *   images                every image: its files, as they are on disk, and Burnish's record
  *   version               WordPress's version
+ *   lose ID               remove an image's main file, and nothing else
  *   make NAME W H         an image of Fixtures.php's, as base64
  */
 require_once dirname( __DIR__ ) . '/php/Fixtures.php';
@@ -54,6 +55,9 @@ if ( 'reset' === $burnish_do ) {
 		$burnish_all[] = $burnish_file->getFilename();
 	}
 	echo wp_json_encode( array( 'images' => $burnish_out, 'onDisk' => $burnish_all ) );
+} elseif ( 'lose' === $burnish_do ) {
+	unlink( get_attached_file( (int) $args[0] ) );
+	echo '{}';
 } elseif ( 'version' === $burnish_do ) {
 	echo wp_json_encode( $GLOBALS['wp_version'] );
 } elseif ( 'make' === $burnish_do ) {

@@ -107,7 +107,17 @@ function burnish_register_settings() {
 			'show_in_rest'      => false,
 		)
 	);
-	add_settings_section( 'burnish', __( 'Image optimization', 'burnish' ), 'burnish_section_intro', 'media' );
+	add_settings_section(
+		'burnish',
+		__( 'Image optimization', 'burnish' ),
+		'burnish_section_intro',
+		'media',
+		array(
+			// Where the Plugins screen's link leads, clear of the admin bar.
+			'before_section' => '<div id="burnish" style="scroll-margin-top: 60px">',
+			'after_section'  => '</div>',
+		)
+	);
 
 	$fields = array(
 		'enabled'       => array( __( 'Optimize images', 'burnish' ), 'burnish_field_checkbox', __( 'When they are uploaded', 'burnish' ), '' ),
@@ -140,7 +150,7 @@ function burnish_register_settings() {
  * The line under the section's heading: whether PNGs can be done here.
  */
 function burnish_section_intro() {
-	echo '<p id="burnish">' . esc_html__( 'Images are made smaller here, on this server. Nothing is sent anywhere.', 'burnish' ) . ' ';
+	echo '<p>' . esc_html__( 'Images are made smaller here, on this server. Nothing is sent anywhere.', 'burnish' ) . ' ';
 	$version = burnish_optimizer()->pngquant_version();
 	if ( '' === $version ) {
 		esc_html_e( 'PNG tool: pngquant was not found, so PNG images are left as they are.', 'burnish' );

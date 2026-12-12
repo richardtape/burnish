@@ -266,6 +266,45 @@ final class UploadTest extends TestCase {
 		$this->assertFileExists( $main );
 	}
 
+	/** An upload as it stands when WordPress is asked to finish it: the original, its scaled copy, nothing done yet. */
+	private function unfinished( string $name ): array {
+		$this->settings( array( 'enabled' => false ) );
+		$id = $this->upload( Fixtures::drawing_png( $this->dir, 3000, 1500 ), $name );
+		$this->settings( array() );
+		burnish_remember_upload( $id );
+		update_post_meta( $id, '_burnish_upload', $name );
+		return array( $id, wp_get_attachment_metadata( $id ) );
+	}
+
+	public function test_an_upload_finished_twice_at_once_keeps_its_image(): void {
+		list( $id, $metadata ) = $this->unfinished( 'test-twice.png' );
+		$inside                = false;
+		$second                = function ( $path ) use ( &$inside, $id, $metadata ) {
+			if ( ! $inside ) {
+				// The other request does all its work between this one's checks and its delete.
+				$inside = true;
+				wp_update_attachment_metadata( $id, burnish_filter_metadata( $metadata, $id ) );
+			}
+			return $path;
+		};
+		add_filter( 'wp_delete_file', $second );
+		wp_update_attachment_metadata( $id, burnish_filter_metadata( $metadata, $id ) );
+		remove_filter( 'wp_delete_file', $second );
+		$this->assertTrue( $inside );
+		$this->assertFileExists( get_attached_file( $id ) );
+		$this->assert_metadata_is_true( $id );
+	}
+
+	public function test_an_upload_finished_again_still_names_its_image(): void {
+		list( $id, $metadata ) = $this->unfinished( 'test-replayed.png' );
+		for ( $i = 0; $i < 2; $i++ ) {
+			wp_update_attachment_metadata( $id, burnish_filter_metadata( $metadata, $id ) );
+			$this->assertSame( 'test-replayed.png', basename( get_attached_file( $id ) ) );
+			$this->assertArrayNotHasKey( 'original_image', wp_get_attachment_metadata( $id ) );
+			$this->assert_metadata_is_true( $id );
+		}
+	}
+
 	public function test_without_pngquant_a_png_is_still_to_do(): void {
 		add_filter( 'burnish_pngquant_path', '__return_empty_string' );
 		$png  = $this->upload( Fixtures::drawing_png( $this->dir, 900, 600 ) );

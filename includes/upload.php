@@ -118,10 +118,11 @@ function burnish_filter_metadata( $metadata, $id ) {
 	if ( ! is_array( $metadata ) || ! burnish_settings()['enabled'] || burnish_waiting_for_copies() ) {
 		return $metadata;
 	}
-	$mode     = '' === burnish_uploaded_name( $id ) ? 'again' : 'upload';
-	$metadata = burnish_process( (int) $id, $metadata, $mode );
-	delete_post_meta( $id, '_burnish_upload' );
-	return $metadata;
+	// Only one request may rename and remove an upload's files, however many are told to finish it: the one whose
+	// delete finds the mark still there.
+	$uploaded = burnish_uploaded_name( $id );
+	$new      = '' !== $uploaded && delete_post_meta( $id, '_burnish_upload' );
+	return burnish_process( (int) $id, $metadata, $new ? 'upload' : 'again', $new ? $uploaded : '' );
 }
 
 /**
@@ -199,12 +200,18 @@ function burnish_record( $id ) {
  * @param string $mode     'upload' for a new image. 'again' when WordPress has made an older one's copies again, and
  *                         'library' for one the button does: posts have their addresses, so no file is renamed or
  *                         removed.
+ * @param string $uploaded For a new image, the name of the file uploaded, when it is known.
  * @return array The metadata, true of the files as they are now. It is for the caller to store.
  */
-function burnish_process( $id, $metadata, $mode ) {
+function burnish_process( $id, $metadata, $mode, $uploaded = '' ) {
 	$main = get_attached_file( $id );
 	if ( empty( $metadata['file'] ) || ! $main || ! wp_attachment_is_image( $id ) ) {
 		return $metadata;
+	}
+	if ( basename( $metadata['original_image'] ?? '' ) === basename( $main ) ) {
+		// WordPress was asked to finish an upload again: the image has had its original's name since the first time.
+		$metadata['file'] = _wp_relative_upload_path( $main );
+		unset( $metadata['original_image'] );
 	}
 	wp_raise_memory_limit( 'image' );
 	$settings = burnish_settings();
@@ -212,7 +219,7 @@ function burnish_process( $id, $metadata, $mode ) {
 	$record   = burnish_record( $id );
 	$done     = $record['files'] ?? array();
 	$library  = 'library' === $mode;
-	$uploaded = '' !== burnish_uploaded_name( $id ) ? burnish_uploaded_name( $id ) : basename( $metadata['original_image'] ?? $main );
+	$uploaded = '' !== $uploaded ? $uploaded : basename( $metadata['original_image'] ?? $main );
 	$before   = $record['before'] ?? wp_filesize( $folder . ( $library ? basename( $main ) : $metadata['source_image'] ?? $uploaded ) );
 
 	// WordPress encoded everything but an image it left as it was uploaded, at the quality it was told. What was in the

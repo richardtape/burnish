@@ -5,7 +5,9 @@ const { test, expect, devices } = require('@playwright/test');
 const { libraryUsesBrowser, libraryUploadsDone, reset, images, make, countFinalized, uploadToLibrary, state } = require('./helpers');
 
 /** Every file is what its metadata says, was recorded, and no temporary file is left. */
-function checkSound({ images: all, onDisk }) {
+function checkSound({ images: all, onDisk, strays, located }) {
+  expect(strays, 'files no image names').toEqual([]);
+  expect(located, 'files with a location').toEqual([]);
   for (const image of all) {
     expect(image.record, `image ${image.id} has a record`).not.toBeNull();
     for (const [size, file] of Object.entries(image.files)) {
@@ -99,6 +101,32 @@ test('a photo has the chosen quality, and no location in any file', async ({ pag
       expect(Math.abs(file.quality - 70), `${file.name} ${size}: ${file.quality}`).toBeLessThanOrEqual(2);
     }
   }
+});
+
+test('a sideways photo, as a phone takes a portrait, leaves nothing but upright files', async ({ page }) => {
+  reset();
+  const big = make('sideways', 3600, 2400, 'portrait.jpg');
+  const finalized = countFinalized(page);
+  await uploadToLibrary(page, [big, make('sideways', 1400, 900, 'small-portrait.jpg')]);
+  await libraryUploadsDone(expect, finalized, 2);
+  const now = images();
+  checkSound(now);
+  const [first, second] = now.images.sort((a, b) => a.files.full.name.localeCompare(b.files.full.name));
+  expect([first.files.full.name, first.files.full.width]).toEqual(['portrait.jpg', 1707]);
+  expect(first.record.before).toBe(big.buffer.length);
+  expect([second.files.full.name, second.files.full.width]).toEqual(['small-portrait.jpg', 900]);
+});
+
+test('a sideways photo whose original is kept keeps the file uploaded, and no other', async ({ page }) => {
+  reset({ keep_original: true });
+  const big = make('sideways', 3600, 2400, 'portrait.jpg');
+  const finalized = countFinalized(page);
+  await uploadToLibrary(page, big);
+  await libraryUploadsDone(expect, finalized, 1);
+  const now = images();
+  expect(now.images[0].original).toBe('portrait.jpg');
+  expect(now.strays).toEqual([]);
+  expect(now.located).toEqual(['portrait.jpg']);
 });
 
 test('with WebP on, a PNG under the largest size becomes WebP, main file included', async ({ page }) => {

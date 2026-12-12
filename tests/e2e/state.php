@@ -6,6 +6,7 @@
  *   images                every image: its files, as they are on disk, and Burnish's record
  *   version               WordPress's version
  *   lose ID               remove an image's main file, and nothing else
+ *                         (strays: files on disk no image names; located: files on disk with a location)
  *   make NAME W H         an image of Fixtures.php's, as base64
  */
 require_once dirname( __DIR__ ) . '/php/Fixtures.php';
@@ -50,11 +51,26 @@ if ( 'reset' === $burnish_do ) {
 			'record'   => burnish_record( $burnish_post->ID ),
 		);
 	}
-	$burnish_all = array();
+	$burnish_all     = array();
+	$burnish_located = array();
+	$burnish_named   = array();
+	foreach ( $burnish_out as $burnish_image ) {
+		$burnish_named = array_merge( $burnish_named, array_column( $burnish_image['files'], 'name' ), array( $burnish_image['original'] ) );
+	}
 	foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( wp_upload_dir()['basedir'], FilesystemIterator::SKIP_DOTS ) ) as $burnish_file ) {
 		$burnish_all[] = $burnish_file->getFilename();
+		if ( Fixtures::has_location( $burnish_file->getPathname() ) ) {
+			$burnish_located[] = $burnish_file->getFilename();
+		}
 	}
-	echo wp_json_encode( array( 'images' => $burnish_out, 'onDisk' => $burnish_all ) );
+	echo wp_json_encode(
+		array(
+			'images'  => $burnish_out,
+			'onDisk'  => $burnish_all,
+			'strays'  => array_values( array_diff( $burnish_all, $burnish_named ) ),
+			'located' => $burnish_located,
+		)
+	);
 } elseif ( 'lose' === $burnish_do ) {
 	unlink( get_attached_file( (int) $args[0] ) );
 	echo '{}';
@@ -64,7 +80,9 @@ if ( 'reset' === $burnish_do ) {
 	$burnish_dir = Fixtures::dir();
 	$burnish_w   = (int) $args[1];
 	$burnish_h   = (int) $args[2];
-	$burnish_at  = 'photo' === $args[0] ? Fixtures::photo_jpeg( $burnish_dir, $burnish_w, $burnish_h ) : Fixtures::drawing_png( $burnish_dir, $burnish_w, $burnish_h );
+	$burnish_at  = 'drawing' === $args[0]
+		? Fixtures::drawing_png( $burnish_dir, $burnish_w, $burnish_h )
+		: Fixtures::photo_jpeg( $burnish_dir, $burnish_w, $burnish_h, 'sideways' === $args[0] ? 6 : 1 );
 	echo wp_json_encode( base64_encode( file_get_contents( $burnish_at ) ) );
 	Fixtures::remove( $burnish_dir );
 }

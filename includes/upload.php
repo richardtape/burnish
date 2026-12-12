@@ -11,8 +11,9 @@
 defined( 'ABSPATH' ) || exit;
 
 add_filter( 'wp_editor_set_quality', 'burnish_filter_quality', 10, 2 );
-add_filter( 'big_image_size_threshold', 'burnish_filter_largest_size' );
+add_filter( 'big_image_size_threshold', 'burnish_filter_largest_size', 10, 4 );
 add_filter( 'image_editor_output_format', 'burnish_filter_output_format', 10, 3 );
+add_action( 'add_attachment', 'burnish_remember_upload' );
 add_filter( 'wp_generate_attachment_metadata', 'burnish_filter_metadata', 20, 2 );
 add_filter( 'rest_request_before_callbacks', 'burnish_before_rest_request', 10, 3 );
 add_filter( 'rest_request_after_callbacks', 'burnish_after_rest_request' );
@@ -32,10 +33,17 @@ function burnish_filter_quality( $quality, $mime = '' ) {
 /**
  * The longest side WordPress lets a new image keep.
  *
+ * On the server, WordPress asks this first of all when it is about to make an image's copies, and says whose: so it is
+ * also where Burnish learns that they are an older image's.
+ *
  * @param int|bool $threshold WordPress's, in pixels.
+ * @param int[]    $size      The image's width and height.
+ * @param string   $path      The image.
+ * @param int      $id        The attachment, or 0 when WordPress asks about none in particular.
  * @return int|bool False for no limit.
  */
-function burnish_filter_largest_size( $threshold ) {
+function burnish_filter_largest_size( $threshold, $size = array(), $path = '', $id = 0 ) {
+	burnish_older_image( $id && '' === burnish_uploaded_name( $id ) );
 	$settings = burnish_settings();
 	if ( ! $settings['enabled'] ) {
 		return $threshold;
@@ -52,11 +60,50 @@ function burnish_filter_largest_size( $threshold ) {
  */
 function burnish_filter_output_format( $formats, $path = '' ) {
 	$settings = burnish_settings();
-	if ( $settings['enabled'] && $settings['webp'] && burnish_can_make_webp() && ! ( $path && Burnish_File::is_animated( $path ) ) ) {
+	if ( $settings['enabled'] && $settings['webp'] && ! burnish_older_image() && burnish_can_make_webp() && ! ( $path && Burnish_File::is_animated( $path ) ) ) {
 		$formats['image/jpeg'] = 'image/webp';
 		$formats['image/png']  = 'image/webp';
 	}
 	return $formats;
+}
+
+/**
+ * Whether the copies being made are of an image that was in the library before. Posts have its files' addresses, so it
+ * is not made WebP.
+ *
+ * @param bool|null $set What it is from now on; null only asks.
+ * @return bool
+ */
+function burnish_older_image( $set = null ) {
+	static $older = false;
+	if ( null !== $set ) {
+		$older = $set;
+	}
+	return $older;
+}
+
+/**
+ * An image has been uploaded. Until its copies are made, its file's name is kept: it is what marks the image as new, so
+ * that its files may be renamed and removed, and it is the only sure way to know the original. (For a photo that lies on
+ * its side and is too large, Chrome sends one turned upright and then one scaled down, and WordPress's "original_image"
+ * is the first of those: nothing names the file uploaded any more.)
+ *
+ * @param int $id The attachment.
+ */
+function burnish_remember_upload( $id ) {
+	if ( burnish_settings()['enabled'] && wp_attachment_is_image( $id ) ) {
+		update_post_meta( $id, '_burnish_upload', wp_slash( basename( get_attached_file( $id ) ) ) );
+	}
+}
+
+/**
+ * The name an image was uploaded with, while it is new.
+ *
+ * @param int $id The attachment.
+ * @return string '' when it isn't new.
+ */
+function burnish_uploaded_name( $id ) {
+	return basename( (string) get_post_meta( $id, '_burnish_upload', true ) );
 }
 
 /**
@@ -67,10 +114,13 @@ function burnish_filter_output_format( $formats, $path = '' ) {
  * @return array
  */
 function burnish_filter_metadata( $metadata, $id ) {
+	burnish_older_image( false );
 	if ( ! is_array( $metadata ) || ! burnish_settings()['enabled'] || burnish_waiting_for_copies() ) {
 		return $metadata;
 	}
-	return burnish_process( (int) $id, $metadata, 'upload' );
+	$metadata = burnish_process( (int) $id, $metadata, '' === burnish_uploaded_name( $id ) ? 'again' : 'upload' );
+	delete_post_meta( $id, '_burnish_upload' );
+	return $metadata;
 }
 
 /**
@@ -145,8 +195,9 @@ function burnish_record( $id ) {
  *
  * @param int    $id       The attachment.
  * @param array  $metadata Its metadata.
- * @param string $mode     'upload' for a new image. 'library' for one that was there before: posts have its addresses,
- *                         so no file is renamed or removed.
+ * @param string $mode     'upload' for a new image. 'again' when WordPress has made an older one's copies again, and
+ *                         'library' for one the button does: posts have their addresses, so no file is renamed or
+ *                         removed.
  * @return array The metadata, true of the files as they are now. It is for the caller to store.
  */
 function burnish_process( $id, $metadata, $mode ) {
@@ -160,35 +211,46 @@ function burnish_process( $id, $metadata, $mode ) {
 	$record   = burnish_record( $id );
 	$done     = $record['files'] ?? array();
 	$library  = 'library' === $mode;
-	$uploaded = $library ? basename( $main ) : $metadata['source_image'] ?? $metadata['original_image'] ?? basename( $main );
-	$before   = $record['before'] ?? wp_filesize( $folder . $uploaded );
+	$uploaded = '' !== burnish_uploaded_name( $id ) ? burnish_uploaded_name( $id ) : basename( $metadata['original_image'] ?? $main );
+	$before   = $record['before'] ?? wp_filesize( $folder . ( $library ? basename( $main ) : $metadata['source_image'] ?? $uploaded ) );
 
 	// WordPress encoded everything but an image it left as it was uploaded, at the quality it was told. What was in the
 	// library before was encoded at another.
 	$encode_main = empty( $metadata['original_image'] );
+	$no_tool     = '' === burnish_pngquant_path();
+	$to_do       = false;
 	$optimizer   = burnish_optimizer();
 	$files       = array();
 	foreach ( burnish_files( $metadata, $main ) as $name ) {
 		if ( ! is_file( $folder . $name ) ) {
 			continue;
 		}
+		$to_do = $to_do || ( $no_tool && 'png' === Burnish_File::type( $folder . $name ) );
 		if ( sha1_file( $folder . $name ) !== ( $done[ $name ] ?? '' ) ) {
-			$optimizer->optimize( $folder . $name, $settings['photo_quality'], $settings['png_quality'], $library || ( $encode_main && basename( $main ) === $name ) );
+			$result = $optimizer->optimize( $folder . $name, $settings['photo_quality'], $settings['png_quality'], $library || ( $encode_main && basename( $main ) === $name ) );
+			if ( 'failed' === $result['status'] ) {
+				continue; // Not recorded, so that it is tried again if there is a next time.
+			}
 		}
 		$files[ $name ] = sha1_file( $folder . $name );
 	}
 
-	if ( ! $library && ! $settings['keep_original'] ) {
-		$metadata = burnish_remove_originals( $id, $metadata );
+	if ( 'upload' === $mode ) {
+		$metadata = $settings['keep_original'] ? burnish_keep_upload( $metadata, $main, $uploaded ) : burnish_remove_originals( $id, $metadata, $uploaded );
 		$new_main = get_attached_file( $id );
 		if ( $new_main !== $main ) {
-			$files = array( basename( $new_main ) => $files[ basename( $main ) ] ?? '' ) + $files;
-			unset( $files[ basename( $main ) ] );
+			if ( isset( $files[ basename( $main ) ] ) ) {
+				$files = array( basename( $new_main ) => $files[ basename( $main ) ] ) + $files;
+				unset( $files[ basename( $main ) ] );
+			}
 			$main = $new_main;
 		}
 	}
 
 	$metadata = burnish_true_sizes( $metadata, $main );
+	if ( $to_do ) {
+		return $metadata; // With no record, the button offers it once there is a pngquant.
+	}
 	update_post_meta(
 		$id,
 		'_burnish',
@@ -237,42 +299,67 @@ function burnish_true_sizes( $metadata, $main ) {
 }
 
 /**
- * Remove the original WordPress keeps beside a scaled, rotated or converted image, and give the image its name.
+ * Remove the original, and whatever else was made on the way to the image, and give the image the original's name.
  *
  * The name matters later: copies made again from photo-scaled.png would be called photo-scaled-300x200.png, and the
  * addresses in posts would lead nowhere.
  *
- * @param int   $id       The attachment.
- * @param array $metadata Its metadata.
+ * @param int    $id       The attachment.
+ * @param array  $metadata Its metadata.
+ * @param string $uploaded The name of the file uploaded.
  * @return array
  */
-function burnish_remove_originals( $id, $metadata ) {
-	$main     = get_attached_file( $id );
-	$folder   = dirname( $main ) . '/';
-	$original = basename( $metadata['original_image'] ?? '' );
-	if ( '' === $original || ! is_file( $main ) || ! wp_getimagesize( $main ) || ! burnish_may_remove( $folder . $original ) ) {
+function burnish_remove_originals( $id, $metadata, $uploaded ) {
+	$main   = get_attached_file( $id );
+	$folder = dirname( $main ) . '/';
+	if ( ! is_file( $main ) || ! wp_getimagesize( $main ) ) {
 		return $metadata;
 	}
 	$in_use = burnish_files( $metadata, $main );
-	if ( in_array( $original, $in_use, true ) ) {
-		return $metadata;
+	// The last is the HEIC WordPress keeps when the browser made a JPEG of it.
+	$spare = array_filter(
+		array_unique( array( $uploaded, basename( $metadata['original_image'] ?? '' ), basename( $metadata['source_image'] ?? '' ) ) ),
+		static function ( $name ) use ( $folder, $in_use ) {
+			return '' !== $name && ! in_array( $name, $in_use, true ) && is_file( $folder . $name );
+		}
+	);
+	foreach ( $spare as $name ) {
+		if ( ! burnish_may_remove( $folder . $name ) ) {
+			return $metadata;
+		}
 	}
-
-	// The HEIC WordPress keeps when the browser made a JPEG of it.
-	$source = basename( $metadata['source_image'] ?? '' );
-	if ( '' !== $source && $source !== $original && ! in_array( $source, $in_use, true ) ) {
-		wp_delete_file( $folder . $source );
-		unset( $metadata['source_image'] );
+	foreach ( $spare as $name ) {
+		wp_delete_file( $folder . $name );
 	}
+	unset( $metadata['original_image'], $metadata['source_image'] );
 
-	$name = pathinfo( $original, PATHINFO_FILENAME ) . '.' . pathinfo( $main, PATHINFO_EXTENSION );
-	wp_delete_file( $folder . $original );
-	unset( $metadata['original_image'] );
+	$name = pathinfo( $uploaded, PATHINFO_FILENAME ) . '.' . pathinfo( $main, PATHINFO_EXTENSION );
 	// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- within the uploads folder, in one step.
 	if ( basename( $main ) !== $name && ! file_exists( $folder . $name ) && ! in_array( basename( $main ), array_slice( $in_use, 1 ), true ) && rename( $main, $folder . $name ) ) {
 		update_attached_file( $id, $folder . $name );
 		$metadata['file'] = _wp_relative_upload_path( $folder . $name );
 	}
+	return $metadata;
+}
+
+/**
+ * Keep the file uploaded as the original, where WordPress holds one it made on the way to be that.
+ *
+ * @param array  $metadata The attachment's metadata.
+ * @param string $main     The main file's path.
+ * @param string $uploaded The name of the file uploaded.
+ * @return array
+ */
+function burnish_keep_upload( $metadata, $main, $uploaded ) {
+	$folder = dirname( $main ) . '/';
+	$held   = basename( $metadata['original_image'] ?? '' );
+	if ( '' === $held || $held === $uploaded || basename( $main ) === $uploaded || ! is_file( $folder . $uploaded ) ) {
+		return $metadata;
+	}
+	if ( ! in_array( $held, burnish_files( $metadata, $main ), true ) ) {
+		wp_delete_file( $folder . $held );
+	}
+	$metadata['original_image'] = $uploaded;
 	return $metadata;
 }
 

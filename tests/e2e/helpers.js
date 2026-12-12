@@ -20,11 +20,12 @@ const reset = (settings = {}) => state('reset', JSON.stringify(settings));
 /** { images: [ { id, files: { full, large... }, original, record } ], onDisk: [ name ] } */
 const images = () => state('images');
 
-/** An image for setInputFiles(): kind 'drawing' (a PNG) or 'photo' (a JPEG with a location). */
+/** An image for setInputFiles(): kind 'drawing' (a PNG), 'photo' (a JPEG with a location) or 'sideways'
+ *  (a photo that says it lies on its side, as a phone's portrait does). */
 function make(kind, width, height, name) {
   return {
     name,
-    mimeType: kind === 'photo' ? 'image/jpeg' : 'image/png',
+    mimeType: kind === 'drawing' ? 'image/png' : 'image/jpeg',
     buffer: Buffer.from(state('make', kind, String(width), String(height)), 'base64'),
   };
 }

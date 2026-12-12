@@ -50,9 +50,26 @@ test('stopping halfway, and coming back, leaves only the rest', async ({ page })
   await expect(page.locator('#burnish-library-status')).toHaveText(/^Stopped after \d images?, \d+ KB saved\.$/);
   const done = optimized();
   expect(done).toBeLessThan(3);
+  await expect(page.getByRole('button', { name: done === 2 ? 'Optimize 1 image' : `Optimize ${3 - done} images` })).toBeVisible();
   await page.reload();
   const left = 3 - done;
-  await expect(page.getByRole('button', { name: left === 1 ? 'Optimize 1 image' : `Optimize ${left} images` })).toBeVisible();
+  // Back on the page, or never having left it: the same.
+  const again = page.getByRole('button', { name: left === 1 ? 'Optimize 1 image' : `Optimize ${left} images` });
+  await expect(again).toBeVisible();
+  await page.unroute('**/burnish/v1/optimize/**');
+  await page.route('**/burnish/v1/optimize/**', async (route) => {
+    await new Promise((finish) => setTimeout(finish, 700));
+    await route.continue();
+  });
+  // Stopped at once and started again, without leaving: the rest are done.
+  await again.click();
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await expect(page.locator('#burnish-library-status')).toHaveText(/^(Stopped after|Done:)/);
+  if (optimized() < 3) {
+    await page.getByRole('button', { name: /^Optimize \d images?$/ }).click();
+  }
+  await expect(page.locator('#burnish-library-status')).toHaveText(/^Done: /, { timeout: 60_000 });
+  expect(optimized()).toBe(3);
 });
 
 test('a missing file and a failed request are counted, and the rest are done', async ({ page }) => {

@@ -40,7 +40,7 @@ function burnish_saving_text( $id ) {
 }
 
 /**
- * The images Burnish has not done yet.
+ * The images Burnish has not done yet, of the kinds it can do here.
  *
  * @return int[]
  */
@@ -51,7 +51,7 @@ function burnish_pending_ids() {
 			array(
 				'post_type'      => 'attachment',
 				'post_status'    => 'any',
-				'post_mime_type' => array( 'image/jpeg', 'image/png' ),
+				'post_mime_type' => '' === burnish_pngquant_path() ? array( 'image/jpeg' ) : array( 'image/jpeg', 'image/png' ),
 				'posts_per_page' => -1,
 				'fields'         => 'ids',
 				'orderby'        => 'ID',
@@ -76,7 +76,7 @@ function burnish_pending_ids() {
  *     What happened.
  *
  *     @type int    $id     The attachment.
- *     @type string $status 'optimized', 'small' (nothing was saved) or 'missing' (its file is not there).
+ *     @type string $status 'optimized', 'small' (nothing was saved), 'missing' (its file is not there) or 'no-pngquant'.
  *     @type int    $saved  The bytes saved, over all its files.
  *     @type string $text   The saving in words.
  * }
@@ -96,6 +96,9 @@ function burnish_optimize_existing( $id ) {
 		);
 		$status = 'missing';
 		$saved  = 0;
+	} elseif ( 'png' === Burnish_File::type( $main ) && '' === burnish_pngquant_path() ) {
+		$status = 'no-pngquant';
+		$saved  = 0;
 	} else {
 		$weigh = static function () use ( $metadata, $main ) {
 			clearstatcache();
@@ -108,6 +111,7 @@ function burnish_optimize_existing( $id ) {
 
 		$before = $weigh();
 		wp_update_attachment_metadata( $id, burnish_process( $id, $metadata, 'library' ) );
+		delete_post_meta( $id, '_burnish_upload' ); // Left by an upload that never finished. It isn't new any more.
 		$saved  = max( 0, $before - $weigh() );
 		$status = $saved ? 'optimized' : 'small';
 	}

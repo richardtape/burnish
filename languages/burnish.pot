@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-12T04:00:37+00:00\n"
+"POT-Creation-Date: 2026-12-12T04:38:49+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.11.0\n"
 "X-Domain: burnish\n"
@@ -42,35 +42,36 @@ msgstr ""
 msgid "%1$s to %2$s (%3$d%% smaller)"
 msgstr ""
 
-#: includes/library.php:137
+#: includes/library.php:141
 msgid "There is no such JPEG or PNG image."
 msgstr ""
 
-#: includes/library.php:149
+#: includes/library.php:153
 msgid "Images already in the library"
 msgstr ""
 
-#: includes/library.php:159
+#: includes/library.php:163
 msgid "Every image is optimized."
 msgstr ""
 
 #. translators: %d: a number of images.
-#: includes/library.php:165
+#: includes/library.php:169
+#: assets/js/library.js:76
 msgid "Optimize %d image"
 msgid_plural "Optimize %d images"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/library.php:166
+#: includes/library.php:170
 msgid "Stop"
 msgstr ""
 
-#: includes/library.php:170
+#: includes/library.php:174
 msgid "Files are replaced where they are. Back up your uploads first if you want to undo this."
 msgstr ""
 
-#: includes/library.php:198
-#: includes/library.php:225
+#: includes/library.php:202
+#: includes/library.php:229
 msgid "Optimized"
 msgstr ""
 
@@ -173,22 +174,22 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: how many images are done. 2: how many there are.
-#: assets/js/library.js:63
+#: assets/js/library.js:66
 msgid "%1$d of %2$d images"
 msgstr ""
 
 #. translators: 1: such as "3 images". 2: a file size, such as 965 KB.
-#: assets/js/library.js:69
+#: assets/js/library.js:72
 msgid "Done: %1$s, %2$s saved."
 msgstr ""
 
 #. translators: 1: such as "3 images". 2: a file size, such as 965 KB.
-#: assets/js/library.js:72
+#: assets/js/library.js:79
 msgid "Stopped after %1$s, %2$s saved."
 msgstr ""
 
 #. translators: %d: a number of images.
-#: assets/js/library.js:76
+#: assets/js/library.js:83
 msgid "%d could not be done."
 msgid_plural "%d could not be done."
 msgstr[0] ""

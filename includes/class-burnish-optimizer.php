@@ -71,7 +71,8 @@ final class Burnish_Optimizer {
 	 * @return array {
 	 *     What happened.
 	 *
-	 *     @type string $status 'optimized' (the file changed, if only by losing its metadata), 'kept' or 'failed'.
+	 *     @type string $status 'optimized' (the file changed, if only by losing its metadata), 'kept', or 'failed':
+	 *                          worth trying again. What failed may still have lost its metadata.
 	 *     @type int    $before The file's size before, in bytes.
 	 *     @type int    $after  Its size now.
 	 *     @type string $reason Why, when it was kept or failed: for a log, not for people.
@@ -166,7 +167,7 @@ final class Burnish_Optimizer {
 			return array( 'failed', 'could not be read to its end' );
 		}
 		if ( strlen( $stripped ) < strlen( $bytes ) && $this->put( $path, $stripped, false ) ) {
-			return array( 'optimized', $reason );
+			return array( 'failed' === $status ? 'failed' : 'optimized', $reason );
 		}
 		return array( $status, $reason );
 	}

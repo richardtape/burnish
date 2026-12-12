@@ -215,6 +215,85 @@ final class UploadTest extends TestCase {
 		$this->assert_metadata_is_true( $id );
 	}
 
+	/** An image from before Burnish: regenerating it changes no address, and its original stays. */
+	public function test_regenerating_an_older_image_keeps_its_names(): void {
+		foreach ( array( false, true ) as $webp ) {
+			foreach ( array( 3000, 1400 ) as $width ) {
+				$path = Fixtures::photo_jpeg( $this->dir, $width, $width / 2 );
+				$this->settings( array( 'enabled' => false ) );
+				$id       = $this->upload( $path, "test-older-$width.jpg" );
+				$files    = $this->files( $id );
+				$original = wp_get_original_image_path( $id );
+				$this->settings( array( 'webp' => $webp ) );
+
+				wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $original ) );
+				$this->assertSame( $files, $this->files( $id ) );
+				$this->assertSame( $original, wp_get_original_image_path( $id ) );
+				if ( 3000 === $width ) {
+					$this->assertSame( sha1_file( $path ), sha1_file( $original ) );
+				}
+				$this->assert_metadata_is_true( $id );
+				wp_delete_attachment( array_pop( $this->uploaded ), true );
+			}
+		}
+	}
+
+	public function test_regenerating_after_the_button_or_after_keeping_the_original(): void {
+		$this->settings( array( 'keep_original' => true ) );
+		$kept = $this->upload( Fixtures::drawing_png( $this->dir, 3000, 1500 ), 'test-was-kept.png' );
+		$this->settings( array( 'enabled' => false ) );
+		$button = $this->upload( Fixtures::drawing_png( $this->dir, 3000, 1500 ), 'test-by-button.png' );
+		burnish_optimize_existing( $button );
+		$this->settings( array() );
+		foreach ( array( $kept, $button ) as $id ) {
+			$files = $this->files( $id );
+			$this->assertArrayHasKey( 'original', $files );
+			wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $files['original'] ) );
+			$this->assertSame( $files, $this->files( $id ) );
+		}
+	}
+
+	/** Chrome makes a JPEG of a HEIC, and WordPress keeps the HEIC beside it as source_image. */
+	public function test_a_heic_kept_beside_its_jpeg_goes_too(): void {
+		$id   = $this->upload( Fixtures::photo_jpeg( $this->dir, 1000, 700 ), 'test-heic.jpg' );
+		$main = get_attached_file( $id );
+		$heic = dirname( $main ) . '/test-heic.heic';
+		file_put_contents( $heic, 'stands in for a HEIC: only its name is asked' );
+		$metadata = array_merge( wp_get_attachment_metadata( $id ), array( 'source_image' => 'test-heic.heic' ) );
+		$metadata = burnish_process( $id, $metadata, 'upload' );
+		$this->assertFileDoesNotExist( $heic );
+		$this->assertArrayNotHasKey( 'source_image', $metadata );
+		$this->assertFileExists( $main );
+	}
+
+	public function test_without_pngquant_a_png_is_still_to_do(): void {
+		add_filter( 'burnish_pngquant_path', '__return_empty_string' );
+		$png  = $this->upload( Fixtures::drawing_png( $this->dir, 900, 600 ) );
+		$jpeg = $this->upload( Fixtures::photo_jpeg( $this->dir, 900, 600 ) );
+		$this->assertNull( burnish_record( $png ) );
+		$this->assertNotNull( burnish_record( $jpeg ) );
+		// Nor can the button do it, so it isn't offered.
+		$this->assertNotContains( $png, burnish_pending_ids() );
+		$answer = burnish_optimize_existing( $png );
+		$this->assertSame( 'no-pngquant', $answer['status'] );
+		$this->assertNull( burnish_record( $png ) );
+		remove_filter( 'burnish_pngquant_path', '__return_empty_string' );
+
+		$this->assertContains( $png, burnish_pending_ids() );
+		$this->assertSame( 'optimized', burnish_optimize_existing( $png )['status'] );
+	}
+
+	public function test_a_png_pngquant_failed_on_is_tried_again(): void {
+		$fail = static fn() => '/bin/false';
+		add_filter( 'burnish_pngquant_path', $fail );
+		$id = $this->upload( Fixtures::drawing_png( $this->dir, 900, 600 ) );
+		remove_filter( 'burnish_pngquant_path', $fail );
+		$main = get_attached_file( $id );
+		$this->assertArrayNotHasKey( basename( $main ), burnish_record( $id )['files'] );
+		burnish_process( $id, wp_get_attachment_metadata( $id ), 'again' );
+		$this->assertTrue( Burnish_File::has_palette( $main ) );
+	}
+
 	public function test_a_broken_png_uploads_as_it_would_without_burnish(): void {
 		$whole = file_get_contents( Fixtures::drawing_png( $this->dir ) );
 		file_put_contents( "$this->dir/broken.png", substr( $whole, 0, intdiv( strlen( $whole ), 2 ) ) );

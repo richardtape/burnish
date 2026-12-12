@@ -56,8 +56,14 @@ itself only what WordPress cannot.
 `generate_sub_sizes=false`) and again from the `finalize` request when the copies are in. Burnish does nothing the first
 time. The editor takes the attachment's address from the second response, so changing the main file there is safe.
 
-**WebP and the main image.** In Chrome, WordPress converts the copies, and a scaled-down main image, but not a main
-image already under the largest size. Burnish converts that one itself at `finalize`.
+**WebP and the main image.** WordPress converts the main image too, on both paths, so Burnish converts nothing itself.
+**(build: the design had this wrong)**
+
+**The optimized image takes the original's name** when the original goes: `photo.png`, not `photo-scaled.png`. Copies
+made again later then keep the addresses posts hold. **(build)**
+
+**Only a new image's files are renamed, converted or removed.** The same hook runs when WordPress makes an older image's
+copies again. **(build, from the final review)**
 
 ### Rules for every file
 

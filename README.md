@@ -11,13 +11,14 @@ image library WordPress already uses.
 
 - WordPress 7.1 or later, and PHP 8.1 or later with Imagick.
 - `pngquant` on the server, for PNGs (`apt-get install pngquant`), and PHP's `proc_open()`. Without them PNGs only lose
-  their metadata, and the settings say so. Burnish looks in `/usr/bin`, `/usr/local/bin` and `/opt/homebrew/bin`; the
+  their metadata, and the settings say so; once there is a pngquant, the button below offers those PNGs. Burnish looks in `/usr/bin`, `/usr/local/bin` and `/opt/homebrew/bin`; the
   filter `burnish_pngquant_path` names another place.
 - An upload limit that lets a large image in. PHP's own is 2 MB: raise `upload_max_filesize` and `post_max_size`.
 
 ## What it does to an image
 
-- Scales it down to the largest size you chose, keeping its name. The original is then deleted, unless you keep it.
+- Scales it down to the largest size you chose, keeping the name you uploaded it with. The original is then deleted,
+  unless you keep it.
 - Compresses it and every copy. A file is replaced only by a smaller one, and the same file is never compressed twice.
 - Takes out the metadata, a photo's location included. WordPress leaves the location in every copy it makes.
 - Keeps its colours: a PNG in another colour space, such as a Mac's screenshot, is converted to sRGB first.
@@ -52,6 +53,8 @@ What was saved shows in the media library's list, and in each image's details.
 - Deactivating Burnish changes no image. An image whose original was deleted can't have it back.
 - If you have WordPress make an image's copies again after its original was deleted, a copy's name can differ by one
   pixel (`-2048x1366` for `-2048x1365`).
+- An original you keep is the file you uploaded, untouched: a photo's location is still in it. So is that of an image
+  that was scaled down before Burnish was there.
 
 ## Working on it
 

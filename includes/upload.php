@@ -118,7 +118,8 @@ function burnish_filter_metadata( $metadata, $id ) {
 	if ( ! is_array( $metadata ) || ! burnish_settings()['enabled'] || burnish_waiting_for_copies() ) {
 		return $metadata;
 	}
-	$metadata = burnish_process( (int) $id, $metadata, '' === burnish_uploaded_name( $id ) ? 'again' : 'upload' );
+	$mode     = '' === burnish_uploaded_name( $id ) ? 'again' : 'upload';
+	$metadata = burnish_process( (int) $id, $metadata, $mode );
 	delete_post_meta( $id, '_burnish_upload' );
 	return $metadata;
 }

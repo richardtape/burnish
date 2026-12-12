@@ -125,7 +125,7 @@ function burnish_register_settings() {
 		'png_quality'   => array( __( 'PNG quality', 'burnish' ), 'burnish_field_number', '', __( 'From 1 to 100. Lower makes smaller files, with some speckling in flat colours.', 'burnish' ) ),
 		'max_size'      => array( __( 'Largest size', 'burnish' ), 'burnish_field_number', __( 'pixels, on the longest side', 'burnish' ), __( 'Larger images are scaled down. 0 means no limit.', 'burnish' ) ),
 		'webp'          => array( __( 'Convert to WebP', 'burnish' ), 'burnish_field_checkbox', __( 'New JPEG and PNG uploads', 'burnish' ), burnish_can_make_webp() ? '' : __( 'This server cannot make WebP images.', 'burnish' ) ),
-		'keep_original' => array( __( 'Keep the original', 'burnish' ), 'burnish_field_checkbox', __( 'Beside the optimized image', 'burnish' ), __( 'The original of an animated image is always kept.', 'burnish' ) ),
+		'keep_original' => array( __( 'Keep the original', 'burnish' ), 'burnish_field_checkbox', __( 'Beside the optimized image', 'burnish' ), __( 'It stays as you uploaded it, with a photo’s location still in it. The original of an animated image is always kept.', 'burnish' ) ),
 	);
 	foreach ( $fields as $key => list( $title, $callback, $label, $help ) ) {
 		add_settings_field(

@@ -268,6 +268,7 @@ function burnish_remove_originals( $id, $metadata ) {
 	$name = pathinfo( $original, PATHINFO_FILENAME ) . '.' . pathinfo( $main, PATHINFO_EXTENSION );
 	wp_delete_file( $folder . $original );
 	unset( $metadata['original_image'] );
+	// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- within the uploads folder, in one step.
 	if ( basename( $main ) !== $name && ! file_exists( $folder . $name ) && ! in_array( basename( $main ), array_slice( $in_use, 1 ), true ) && rename( $main, $folder . $name ) ) {
 		update_attached_file( $id, $folder . $name );
 		$metadata['file'] = _wp_relative_upload_path( $folder . $name );

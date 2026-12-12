@@ -141,10 +141,12 @@ function burnish_register_settings() {
  */
 function burnish_section_intro() {
 	echo '<p id="burnish">' . esc_html__( 'Images are made smaller here, on this server. Nothing is sent anywhere.', 'burnish' ) . ' ';
-	if ( '' === burnish_pngquant_path() ) {
+	$version = burnish_optimizer()->pngquant_version();
+	if ( '' === $version ) {
 		esc_html_e( 'PNG tool: pngquant was not found, so PNG images are left as they are.', 'burnish' );
 	} else {
-		esc_html_e( 'PNG tool: pngquant found.', 'burnish' );
+		/* translators: %s: a version number. */
+		echo esc_html( sprintf( __( 'PNG tool: pngquant %s found.', 'burnish' ), $version ) );
 	}
 	echo '</p>';
 }

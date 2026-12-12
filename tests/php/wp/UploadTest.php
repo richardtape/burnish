@@ -1,0 +1,236 @@
+<?php
+use PHPUnit\Framework\TestCase;
+
+/** Uploads whose copies WordPress makes on the server, against a real WordPress. */
+final class UploadTest extends TestCase {
+
+	private string $dir;
+	/** @var int[] */
+	private array $uploaded = array();
+
+	protected function setUp(): void {
+		$this->dir = Fixtures::dir();
+		array_map( 'unlink', glob( wp_upload_dir()['path'] . '/test-*' ) ); // Left by a run that was stopped.
+		delete_option( 'burnish_settings' );
+	}
+
+	protected function tearDown(): void {
+		$folder = wp_upload_dir()['path'];
+		foreach ( $this->uploaded as $id ) {
+			wp_delete_attachment( $id, true );
+		}
+		Fixtures::remove( $this->dir );
+		delete_option( 'burnish_settings' );
+		$this->assertSame( array(), glob( "$folder/.burnish-*" ), 'No temporary file is left.' );
+		$this->assertSame( array(), glob( "$folder/test-*" ), 'Deleting an image deletes every file of it.' );
+	}
+
+	private function settings( array $changes ): void {
+		update_option( 'burnish_settings', array_merge( burnish_default_settings(), $changes ) );
+	}
+
+	private function upload( string $path, ?string $name = null ): int {
+		$copy = wp_tempnam();
+		copy( $path, $copy );
+		$id = media_handle_sideload(
+			array(
+				'name'     => $name ?? 'test-' . basename( $path ),
+				'tmp_name' => $copy,
+			)
+		);
+		$this->assertIsInt( $id, is_wp_error( $id ) ? $id->get_error_message() : '' );
+		$this->uploaded[] = $id;
+		clearstatcache();
+		return $id;
+	}
+
+	/** Every file of an image, by what WordPress calls it: full, original and each size. */
+	private function files( int $id ): array {
+		$meta  = wp_get_attachment_metadata( $id );
+		$main  = get_attached_file( $id );
+		$files = array( 'full' => $main );
+		foreach ( $meta['sizes'] ?? array() as $name => $size ) {
+			$files[ $name ] = dirname( $main ) . '/' . $size['file'];
+		}
+		if ( ! empty( $meta['original_image'] ) ) {
+			$files['original'] = dirname( $main ) . '/' . $meta['original_image'];
+		}
+		return $files;
+	}
+
+	private function assert_metadata_is_true( int $id ): void {
+		$meta = wp_get_attachment_metadata( $id );
+		$main = get_attached_file( $id );
+		$this->assertSame( $main, wp_upload_dir()['basedir'] . '/' . $meta['file'] );
+		$this->assertSame( filesize( $main ), $meta['filesize'] );
+		$this->assertSame( array( $meta['width'], $meta['height'] ), array_slice( getimagesize( $main ), 0, 2 ) );
+		foreach ( $meta['sizes'] as $name => $size ) {
+			$this->assertSame( filesize( dirname( $main ) . '/' . $size['file'] ), $size['filesize'], $name );
+		}
+	}
+
+	public function test_a_large_png_and_every_copy_shrink(): void {
+		$path = Fixtures::drawing_png( $this->dir, 3000, 2000 );
+		$this->settings( array( 'enabled' => false ) );
+		$without = $this->files( $this->upload( $path, 'test-without.png' ) );
+		$this->settings( array() );
+		$id   = $this->upload( $path, 'test-with.png' );
+		$with = $this->files( $id );
+
+		$this->assertSame( 2560, wp_get_attachment_metadata( $id )['width'] );
+		$this->assertGreaterThan( 4, count( $with ) );
+		foreach ( $with as $name => $file ) {
+			$this->assertLessThan( filesize( $without[ $name ] ) * 0.7, filesize( $file ), $name );
+		}
+		$this->assert_metadata_is_true( $id );
+
+		$record = burnish_record( $id );
+		$this->assertSame( filesize( $path ), $record['before'] );
+		$this->assertSame( filesize( $with['full'] ), $record['after'] );
+		foreach ( $with as $file ) {
+			$this->assertSame( sha1_file( $file ), $record['files'][ basename( $file ) ] );
+		}
+	}
+
+	public function test_jpeg_copies_use_the_chosen_quality(): void {
+		$this->settings( array( 'photo_quality' => 71 ) );
+		foreach ( array( 3000, 1400 ) as $width ) {
+			$id    = $this->upload( Fixtures::photo_jpeg( $this->dir, $width, 800 ) );
+			$files = $this->files( $id );
+			foreach ( array( 'full', 'large', 'thumbnail' ) as $name ) {
+				$this->assertSame( 71, ( new Imagick( $files[ $name ] ) )->getImageCompressionQuality(), "$name of $width" );
+			}
+			$this->assert_metadata_is_true( $id );
+		}
+	}
+
+	public function test_no_file_holds_a_location(): void {
+		foreach ( array( 3000, 1000 ) as $width ) {
+			$id    = $this->upload( Fixtures::photo_jpeg( $this->dir, $width, 700, 1, true ) );
+			$files = $this->files( $id );
+			$this->assertGreaterThan( 2, count( $files ) );
+			foreach ( $files as $name => $file ) {
+				$this->assertFalse( Fixtures::has_location( $file ), "$name of $width" );
+			}
+		}
+	}
+
+	public function test_a_sideways_photo_is_upright_in_every_size(): void {
+		$id = $this->upload( Fixtures::photo_jpeg( $this->dir, 1200, 800, 6 ) );
+		foreach ( array( 'full', 'large', 'medium' ) as $name ) {
+			list( $width, $height ) = getimagesize( $this->files( $id )[ $name ] );
+			$this->assertLessThan( $height, $width, $name );
+		}
+		$this->assert_metadata_is_true( $id );
+	}
+
+	public function test_the_original_goes_and_its_name_is_kept(): void {
+		$id = $this->upload( Fixtures::drawing_png( $this->dir, 3000, 2000 ), 'test-in-place.png' );
+		$this->assertSame( 'test-in-place.png', basename( get_attached_file( $id ) ) );
+		$this->assertArrayNotHasKey( 'original_image', wp_get_attachment_metadata( $id ) );
+		$this->assertSame( get_attached_file( $id ), wp_get_original_image_path( $id ) );
+		$this->assertSame( 2560, getimagesize( get_attached_file( $id ) )[0] );
+		$this->assertFileDoesNotExist( wp_upload_dir()['path'] . '/test-in-place-scaled.png' );
+		$this->assert_metadata_is_true( $id );
+	}
+
+	public function test_the_original_stays_when_asked(): void {
+		$this->settings( array( 'keep_original' => true ) );
+		$path = Fixtures::drawing_png( $this->dir, 3000, 2000 );
+		$id   = $this->upload( $path, 'test-kept.png' );
+		$this->assertSame( 'test-kept-scaled.png', basename( get_attached_file( $id ) ) );
+		$this->assertSame( sha1_file( $path ), sha1_file( wp_get_original_image_path( $id ) ) );
+	}
+
+	public function test_the_original_of_an_animated_image_stays(): void {
+		$this->settings( array( 'max_size' => 100 ) );
+		$path = Fixtures::animated_png( $this->dir, 200 );
+		$id   = $this->upload( $path );
+		$this->assertNotSame( get_attached_file( $id ), wp_get_original_image_path( $id ) );
+		$this->assertSame( sha1_file( $path ), sha1_file( wp_get_original_image_path( $id ) ) );
+	}
+
+	public function test_no_largest_size(): void {
+		$this->settings( array( 'max_size' => 0 ) );
+		$id = $this->upload( Fixtures::drawing_png( $this->dir, 3000, 2000 ) );
+		$this->assertSame( 3000, getimagesize( get_attached_file( $id ) )[0] );
+	}
+
+	public function test_webp_when_asked(): void {
+		$this->settings( array( 'webp' => true ) );
+		foreach ( array( 3000, 900 ) as $width ) {
+			$id = $this->upload( Fixtures::drawing_png( $this->dir, $width, 600 ), "test-webp-$width.png" );
+			$this->assertSame( "test-webp-$width.webp", basename( get_attached_file( $id ) ) );
+			foreach ( $this->files( $id ) as $name => $file ) {
+				$this->assertSame( 'webp', Burnish_File::type( $file ), $name );
+			}
+			$this->assertFileDoesNotExist( wp_upload_dir()['path'] . "/test-webp-$width.png" );
+			$this->assert_metadata_is_true( $id );
+		}
+	}
+
+	public function test_an_animated_image_is_not_made_webp(): void {
+		$this->settings( array( 'webp' => true ) );
+		$path = Fixtures::animated_png( $this->dir );
+		$this->assertSame( sha1_file( $path ), sha1_file( get_attached_file( $this->upload( $path ) ) ) );
+	}
+
+	public function test_nothing_changes_when_off(): void {
+		$path = Fixtures::photo_jpeg( $this->dir, 3000, 1000 );
+		$this->settings( array( 'enabled' => false ) );
+		$off = $this->upload( $path, 'test-off.jpg' );
+
+		$hooks = array( 'wp_editor_set_quality', 'big_image_size_threshold', 'image_editor_output_format', 'wp_generate_attachment_metadata' );
+		$saved = array();
+		foreach ( $hooks as $hook ) {
+			$saved[ $hook ] = $GLOBALS['wp_filter'][ $hook ] ?? null;
+			unset( $GLOBALS['wp_filter'][ $hook ] );
+		}
+		$gone                  = $this->upload( $path, 'test-gone.jpg' );
+		$GLOBALS['wp_filter'] += array_filter( $saved );
+
+		$this->assertSame( array_map( 'sha1_file', $this->files( $gone ) ), array_map( 'sha1_file', $this->files( $off ) ) );
+		$this->assertNull( burnish_record( $off ) );
+	}
+
+	public function test_regenerating(): void {
+		// 2:1, so that no size is rounded: from 2560x1707, WordPress makes 2048x1366 where 3000x2000 gave 2048x1365.
+		$path   = Fixtures::drawing_png( $this->dir, 3000, 1500 );
+		$id     = $this->upload( $path, 'test-again.png' );
+		$main   = get_attached_file( $id );
+		$files  = $this->files( $id );
+		$before = array_map( 'sha1_file', $files );
+		unlink( $files['medium'] );
+
+		wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $main ) );
+		clearstatcache();
+
+		// Posts link to these names.
+		$this->assertSame( $files, $this->files( $id ) );
+		$this->assertSame( $before['full'], sha1_file( $main ) );
+		$record = burnish_record( $id );
+		$this->assertSame( sha1_file( $files['medium'] ), $record['files'][ basename( $files['medium'] ) ] );
+		$this->assertTrue( Burnish_File::has_palette( $files['medium'] ) );
+		$this->assertSame( filesize( $path ), $record['before'] );
+		$this->assert_metadata_is_true( $id );
+	}
+
+	public function test_a_broken_png_uploads_as_it_would_without_burnish(): void {
+		$whole = file_get_contents( Fixtures::drawing_png( $this->dir ) );
+		file_put_contents( "$this->dir/broken.png", substr( $whole, 0, intdiv( strlen( $whole ), 2 ) ) );
+		$this->settings( array( 'enabled' => false ) );
+		$off = wp_get_attachment_metadata( $this->upload( "$this->dir/broken.png", 'test-broken-off.png' ) );
+		$this->settings( array() );
+		$id = $this->upload( "$this->dir/broken.png", 'test-broken-on.png' );
+		$on = wp_get_attachment_metadata( $id );
+		$this->assertSame( array( $off['width'], $off['height'], array_keys( $off['sizes'] ) ), array( $on['width'], $on['height'], array_keys( $on['sizes'] ) ) );
+		$this->assertFileExists( get_attached_file( $id ) );
+	}
+
+	public function test_other_attachments_are_not_touched(): void {
+		file_put_contents( "$this->dir/notes.txt", str_repeat( 'Some words. ', 50 ) );
+		$id = $this->upload( "$this->dir/notes.txt" );
+		$this->assertNull( burnish_record( $id ) );
+		$this->assertSame( array( 'a' => 1 ), burnish_process( $id, array( 'a' => 1 ), 'upload' ) );
+	}
+}

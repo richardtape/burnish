@@ -22,4 +22,7 @@ define( 'BURNISH_FILE', __FILE__ );
 define( 'BURNISH_DIR', __DIR__ . '/' );
 define( 'BURNISH_URL', plugin_dir_url( __FILE__ ) );
 
+require_once BURNISH_DIR . 'includes/class-burnish-file.php';
+require_once BURNISH_DIR . 'includes/class-burnish-optimizer.php';
 require_once BURNISH_DIR . 'includes/settings.php';
+require_once BURNISH_DIR . 'includes/upload.php';
